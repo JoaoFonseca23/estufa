@@ -331,10 +331,7 @@ static void atualizar_controlo(void) {
         set_fan_percent(0);
     } else if (temp_c > alvo_temp) {
         ptc_on = 0;
-        uint8_t diff = temp_c - alvo_temp;
-        if (diff >= 4)      set_fan_percent(100);
-        else if (diff == 3) set_fan_percent(75);
-        else                set_fan_percent(50);
+        set_fan_percent(100);
     } else {
         ptc_on = 0;
         set_fan_percent(0);
@@ -343,7 +340,7 @@ static void atualizar_controlo(void) {
     // 2. Controlo / Alerta de Humidade do Ar
     if (dht_ok && hum_ar > alvo_hum_max) {
         ptc_on = 0;
-        if (fan_pct < 60) set_fan_percent(60); // Extrai excesso de humidade
+        if (fan_pct < 100) set_fan_percent(100); // Extrai excesso de humidade
     } else if (dht_ok && hum_ar < 40) {
         warn_str = "AR_SECO";
     }
