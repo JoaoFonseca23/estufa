@@ -13,16 +13,16 @@
 
 /* ==================== MAPEAMENTO DE PINOS (Estufa.pdf) ==================== */
 // Port D
-#define DHT_PIN       PD2    // Pino 4
-#define LED_1HZ_PIN   PD3    // Pino 5  (LED vermelho de estado 1 Hz)
-#define PUMP_PIN      PD4    // Pino 6  (MOSFET Bomba)
-#define BTN_MENU_PIN  PD5    // Pino 11 (SW1: Alterna parâmetro a editar)
-#define BTN_UP_PIN    PD6    // Pino 12 (SW2: Aumenta valor)
-#define BTN_DOWN_PIN  PD7    // Pino 13 (SW3: Diminui valor)
+#define DHT_MASK       0b00000100 // PD2, pino 4
+#define LED_1HZ_MASK   0b00001000 // PD3, pino 5 (LED vermelho de estado 1 Hz)
+#define PUMP_MASK      0b00010000 // PD4, pino 6 (MOSFET Bomba)
+#define BTN_MENU_MASK  0b00100000 // PD5, pino 11 (SW1: Alterna parâmetro a editar)
+#define BTN_UP_MASK    0b01000000 // PD6, pino 12 (SW2: Aumenta valor)
+#define BTN_DOWN_MASK  0b10000000 // PD7, pino 13 (SW3: Diminui valor)
 
 // Port B
-#define PTC_PIN       PB0    // Pino 14 (MOSFET Aquecedores PTC)
-#define FAN_PWM_PIN   PB1    // Pino 15 (MOSFET Ventoinhas - OC1A Timer1 PWM)
+#define PTC_MASK      0b00000001 // PB0, pino 14 (MOSFET Aquecedores PTC)
+#define FAN_PWM_MASK  0b00000010 // PB1, pino 15 (MOSFET Ventoinhas - OC1A Timer1 PWM)
 
 /* ==================== VARIÁVEIS GLOBAIS ==================== */
 static volatile uint32_t ms_ticks = 0;
@@ -58,15 +58,15 @@ static uint8_t edit_mode = 0;
 ISR(TIMER0_COMPA_vect) {
     ms_ticks++;
     if ((ms_ticks % 500) == 0) {
-        PORTD ^= (1 << LED_1HZ_PIN);
+        PORTD ^= LED_1HZ_MASK;
     }
 }
 
 static void timer0_init(void) {
-    TCCR0A = (1 << WGM01);              // Modo CTC
-    TCCR0B = (1 << CS01) | (1 << CS00); // Prescaler 64
+    TCCR0A = 0b00000010; // WGM01: modo CTC
+    TCCR0B = 0b00000011; // CS01 e CS00: prescaler 64
     OCR0A = 249;                        // 16MHz / 64 / 250 = 1000 Hz (1 ms)
-    TIMSK0 = (1 << OCIE0A);
+    TIMSK0 = 0b00000010; // OCIE0A: interrupção por comparação
 }
 
 static uint32_t millis(void) {
@@ -79,11 +79,11 @@ static uint32_t millis(void) {
 
 /* ==================== TIMER1 (PWM VENTOINHAS EM PB1) ==================== */
 static void pwm_init(void) {
-    DDRB |= (1 << FAN_PWM_PIN);
-    PORTB &= ~(1 << FAN_PWM_PIN); // Garante 0 V reais no arranque
+    DDRB |= FAN_PWM_MASK;
+    PORTB &= 0b11111101; // PB1=0: garante 0 V reais no arranque
     // Fast PWM 8-bit, prescaler 64 (~976 Hz). COM1A1 fica desligado a 0%
-    TCCR1A = (1 << WGM10);
-    TCCR1B = (1 << WGM12) | (1 << CS11) | (1 << CS10);
+    TCCR1A = 0b00000001; // WGM10
+    TCCR1B = 0b00001011; // WGM12, CS11 e CS10
     OCR1A = 0;
 }
 
@@ -93,12 +93,12 @@ static void set_fan_percent(uint8_t pct) {
 
     if (pct == 0) {
         // Desliga o pino do comparador OC1A para eliminar o pulso residual de 1/256
-        TCCR1A &= ~(1 << COM1A1);
-        PORTB &= ~(1 << FAN_PWM_PIN);
+        TCCR1A &= 0b01111111; // COM1A1=0
+        PORTB &= 0b11111101;  // PB1=0
         OCR1A = 0;
     } else {
         OCR1A = (uint8_t)(((uint16_t)pct * 255) / 100);
-        TCCR1A |= (1 << COM1A1);
+        TCCR1A |= 0b10000000; // COM1A1=1
     }
 }
 
@@ -123,12 +123,12 @@ static void uart_init(void) {
     UCSR0A = 0;          // Garante U2X0 = 0
     UBRR0H = (uint8_t)(ubrr >> 8);
     UBRR0L = (uint8_t)ubrr;
-    UCSR0B = (1 << RXEN0) | (1 << TXEN0) | (1 << RXCIE0);
-    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00); // 8N1
+    UCSR0B = 0b10011000; // RXCIE0, RXEN0 e TXEN0
+    UCSR0C = 0b00000110; // UCSZ01 e UCSZ00: 8N1
 }
 
 static void uart_putc(char c) {
-    while (!(UCSR0A & (1 << UDRE0)));
+    while (!(UCSR0A & 0b00100000)); // UDRE0
     UDR0 = c;
 }
 
@@ -139,19 +139,19 @@ static void uart_puts(const char *s) {
 /* ==================== I2C (TWI) COM TIMEOUT + LCD 16x2 ==================== */
 static void i2c_init(void) {
     // Ativa pull-ups internos em SDA (PC4) e SCL (PC5) como salvaguarda
-    PORTC |= (1 << PC4) | (1 << PC5);
+    PORTC |= 0b00110000; // PC4 (SDA) e PC5 (SCL)
     TWSR = 0x00;
     TWBR = 72; // ~100 kHz @ 16 MHz
-    TWCR = (1 << TWEN);
+    TWCR = 0b00000100; // TWEN
 }
 
 static uint8_t i2c_wait(void) {
     uint16_t timeout = 2000; // ~1 ms @ 16 MHz (suficiente para 1 byte a 100 kHz)
-    while (!(TWCR & (1 << TWINT))) {
+    while (!(TWCR & 0b10000000)) { // TWINT
         if (--timeout == 0) {
             // Reinicia o periférico TWI em caso de barramento preso
             TWCR = 0;
-            TWCR = (1 << TWEN);
+            TWCR = 0b00000100; // TWEN
             return 0;
         }
     }
@@ -159,16 +159,16 @@ static uint8_t i2c_wait(void) {
 }
 
 static uint8_t i2c_start(uint8_t addr) {
-    TWCR = (1 << TWINT) | (1 << TWSTA) | (1 << TWEN);
+    TWCR = 0b10100100; // TWINT, TWSTA e TWEN
     if (!i2c_wait()) return 0;
 
     TWDR = addr;
-    TWCR = (1 << TWINT) | (1 << TWEN);
+    TWCR = 0b10000100; // TWINT e TWEN
     if (!i2c_wait()) return 0;
 
     // Verifica se o escravo respondeu com ACK (SLA+W ACK = 0x18)
-    if ((TWSR & 0xF8) != 0x18) {
-        TWCR = (1 << TWINT) | (1 << TWSTO) | (1 << TWEN);
+    if ((TWSR & 0b11111000) != 0b00011000) {
+        TWCR = 0b10010100; // TWINT, TWSTO e TWEN
         return 0;
     }
     return 1;
@@ -176,35 +176,35 @@ static uint8_t i2c_start(uint8_t addr) {
 
 static uint8_t i2c_write(uint8_t data) {
     TWDR = data;
-    TWCR = (1 << TWINT) | (1 << TWEN);
+    TWCR = 0b10000100; // TWINT e TWEN
     return i2c_wait();
 }
 
 static void i2c_stop(void) {
-    TWCR = (1 << TWINT) | (1 << TWSTO) | (1 << TWEN);
+    TWCR = 0b10010100; // TWINT, TWSTO e TWEN
     uint16_t timeout = 1000;
-    while ((TWCR & (1 << TWSTO)) && (--timeout > 0));
+    while ((TWCR & 0b00010000) && (--timeout > 0)); // TWSTO
 }
 
 static void lcd_write_nibble(uint8_t nibble, uint8_t rs) {
-    uint8_t data = (nibble & 0xF0) | 0x08 | (rs ? 0x01 : 0x00); // 0x08 = Backlight ON
+    uint8_t data = (nibble & 0b11110000) | 0b00001000 | (rs ? 0b00000001 : 0b00000000); // Backlight ON
     if (!i2c_start(LCD_ADDR << 1)) return; // Sai logo se o LCD não responder
     i2c_write(data);        // Estabiliza RS e dados com EN = 0
-    i2c_write(data | 0x04); // Pulso EN = 1
+    i2c_write(data | 0b00000100); // Pulso EN = 1
     i2c_write(data);        // EN = 0 (latch)
     i2c_stop();
     _delay_us(50);
 }
 
 static void lcd_cmd(uint8_t cmd) {
-    lcd_write_nibble(cmd & 0xF0, 0);
-    lcd_write_nibble((cmd << 4) & 0xF0, 0);
+    lcd_write_nibble(cmd & 0b11110000, 0);
+    lcd_write_nibble((cmd << 4) & 0b11110000, 0);
     if (cmd <= 0x02) _delay_ms(2);
 }
 
 static void lcd_data(uint8_t data) {
-    lcd_write_nibble(data & 0xF0, 1);
-    lcd_write_nibble((data << 4) & 0xF0, 1);
+    lcd_write_nibble(data & 0b11110000, 1);
+    lcd_write_nibble((data << 4) & 0b11110000, 1);
 }
 
 static void lcd_init(void) {
@@ -229,18 +229,18 @@ static void lcd_print(const char *s) {
 
 /* ==================== ADC (YL-38 E 3x KS0048) ==================== */
 static void adc_init(void) {
-    ADMUX = (1 << REFS0); // Referência AVCC (5V)
-    ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0); // Prescaler 128
+    ADMUX = 0b01000000; // REFS0: referência AVCC (5V)
+    ADCSRA = 0b10000111; // ADEN e ADPS2:0: prescaler 128
 }
 
 static uint16_t adc_read(uint8_t ch) {
-    ADMUX = (ADMUX & 0xF0) | (ch & 0x07);
+    ADMUX = (ADMUX & 0b11110000) | (ch & 0b00000111);
     // 1.ª conversão descartada para estabilizar o condensador S&H após troca de canal
-    ADCSRA |= (1 << ADSC);
-    while (ADCSRA & (1 << ADSC));
+    ADCSRA |= 0b01000000; // ADSC
+    while (ADCSRA & 0b01000000);
     // 2.ª conversão válida
-    ADCSRA |= (1 << ADSC);
-    while (ADCSRA & (1 << ADSC));
+    ADCSRA |= 0b01000000; // ADSC
+    while (ADCSRA & 0b01000000);
     return ADC;
 }
 
@@ -250,34 +250,34 @@ static uint8_t dht11_read(uint8_t *t_out, uint8_t *h_out) {
     uint16_t timeout;
 
     // Pulso de início: LOW durante 20 ms
-    DDRD |= (1 << DHT_PIN);
-    PORTD &= ~(1 << DHT_PIN);
+    DDRD |= DHT_MASK;
+    PORTD &= 0b11111011;
     _delay_ms(20);
 
     // Liberta a linha para entrada com pull-up sem forçar HIGH como saída
-    DDRD &= ~(1 << DHT_PIN);
-    PORTD |= (1 << DHT_PIN);
+    DDRD &= 0b11111011;
+    PORTD |= DHT_MASK;
     _delay_us(30);
 
     cli(); // Protege temporizações de microssegundos
 
     // Resposta do DHT11: espera LOW (~80us) -> HIGH (~80us) -> LOW
     timeout = 200;
-    while (PIND & (1 << DHT_PIN))    { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
+    while (PIND & DHT_MASK)          { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
     timeout = 200;
-    while (!(PIND & (1 << DHT_PIN))) { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
+    while (!(PIND & DHT_MASK))       { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
     timeout = 200;
-    while (PIND & (1 << DHT_PIN))    { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
+    while (PIND & DHT_MASK)          { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
 
     // Leitura dos 40 bits
     for (uint8_t i = 0; i < 40; i++) {
         timeout = 200;
-        while (!(PIND & (1 << DHT_PIN))) { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
+        while (!(PIND & DHT_MASK))       { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
         _delay_us(35);
-        if (PIND & (1 << DHT_PIN)) {
-            data[i / 8] |= (1 << (7 - (i % 8)));
+        if (PIND & DHT_MASK) {
+            data[i / 8] |= (0b10000000 >> (i % 8));
             timeout = 200;
-            while (PIND & (1 << DHT_PIN)) { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
+            while (PIND & DHT_MASK)       { if (--timeout == 0) { sei(); return 0; } _delay_us(1); }
         }
     }
     sei();
@@ -359,8 +359,8 @@ static void atualizar_controlo(void) {
     }
 
     // Aplicar saídas físicas aos MOSFETs
-    if (ptc_on)  PORTB |= (1 << PTC_PIN);  else PORTB &= ~(1 << PTC_PIN);
-    if (pump_on) PORTD |= (1 << PUMP_PIN); else PORTD &= ~(1 << PUMP_PIN);
+    if (ptc_on)  PORTB |= PTC_MASK; else PORTB &= 0b11111110;
+    if (pump_on) PORTD |= PUMP_MASK; else PORTD &= 0b11101111;
 }
 
 /* ==================== COMANDOS BLUETOOTH (T=, S=, H=) ==================== */
@@ -399,15 +399,15 @@ static void ler_botoes(void) {
     static uint32_t last_btn = 0;
     if ((millis() - last_btn) < 220) return;
 
-    if (!(PIND & (1 << BTN_MENU_PIN))) {
+    if (!(PIND & BTN_MENU_MASK)) {
         edit_mode = (edit_mode + 1) % 4;
         last_btn = millis();
-    } else if (!(PIND & (1 << BTN_UP_PIN))) {
+    } else if (!(PIND & BTN_UP_MASK)) {
         if (edit_mode == 1 && alvo_temp < 40)          alvo_temp++;
         else if (edit_mode == 2 && alvo_solo <= 85)    alvo_solo += 5;
         else if (edit_mode == 3 && alvo_hum_max <= 90) alvo_hum_max += 5;
         last_btn = millis();
-    } else if (!(PIND & (1 << BTN_DOWN_PIN))) {
+    } else if (!(PIND & BTN_DOWN_MASK)) {
         if (edit_mode == 1 && alvo_temp > 15)          alvo_temp--;
         else if (edit_mode == 2 && alvo_solo >= 15)    alvo_solo -= 5;
         else if (edit_mode == 3 && alvo_hum_max >= 45) alvo_hum_max -= 5;
@@ -444,12 +444,12 @@ static void atualizar_lcd(void) {
 /* ==================== FUNÇÃO PRINCIPAL ==================== */
 int main(void) {
     // Saídas: LED 1 Hz (PD3), Bomba (PD4) e Aquecedores PTC (PB0)
-    DDRD |= (1 << LED_1HZ_PIN) | (1 << PUMP_PIN);
-    DDRB |= (1 << PTC_PIN);
+    DDRD |= LED_1HZ_MASK | PUMP_MASK;
+    DDRB |= PTC_MASK;
 
     // Entradas: Botões com pull-up interno ativado (PD5, PD6, PD7)
-    DDRD &= ~((1 << BTN_MENU_PIN) | (1 << BTN_UP_PIN) | (1 << BTN_DOWN_PIN));
-    PORTD |= (1 << BTN_MENU_PIN) | (1 << BTN_UP_PIN) | (1 << BTN_DOWN_PIN);
+    DDRD &= 0b00011111; // PD5, PD6 e PD7 como entradas
+    PORTD |= BTN_MENU_MASK | BTN_UP_MASK | BTN_DOWN_MASK; // Pull-ups
 
     timer0_init();
     pwm_init();
