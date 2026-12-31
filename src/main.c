@@ -324,22 +324,19 @@ static void ler_sensores(void) {
 static void atualizar_controlo(void) {
     warn_str = "OK";
 
-    // 1. Controlo de Temperatura com histerese de 1 °C
-    // Abaixo do alvo, liga o aquecimento; mantém-no até alvo + 1 °C.
-    if (ptc_on) {
-        if (temp_c >= (alvo_temp + 1)) ptc_on = 0;
-    } else if (temp_c < alvo_temp) {
+    // 1. Controlo de Temperatura sem zona morta
+    // Abaixo do alvo aquece; acima do alvo ventila; no alvo, ambos desligados.
+    if (temp_c < alvo_temp) {
         ptc_on = 1;
-    }
-
-    if (ptc_on) {
         set_fan_percent(0);
-    } else if (temp_c > (alvo_temp + 1)) {
+    } else if (temp_c > alvo_temp) {
+        ptc_on = 0;
         uint8_t diff = temp_c - alvo_temp;
         if (diff >= 4)      set_fan_percent(100);
         else if (diff == 3) set_fan_percent(75);
         else                set_fan_percent(50);
     } else {
+        ptc_on = 0;
         set_fan_percent(0);
     }
 
