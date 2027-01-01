@@ -20,6 +20,8 @@
     .connect{border:1px solid #4a6656;border-radius:11px;padding:10px 14px;background:#1a2922;color:#edf5ef;font-weight:650}
     .state-line{display:flex;align-items:center;gap:12px;margin-top:12px}.state-icon{width:14px;height:14px;border-radius:50%;background:#738078;flex:none}
     .state-icon.ok{background:#a7e6bd;box-shadow:0 0 14px #a7e6bd88}.state-icon.bad{background:#f27878;box-shadow:0 0 14px #f2787888}
+    .humidity-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.humidity-item{padding:14px;border-radius:12px;background:#23382c}
+    .humidity-value{font-size:30px;font-weight:700;margin-top:5px}
     .big-state{font-size:25px;font-weight:700}.mode{font-size:14px;color:#a4b2a9;margin-top:6px}
     .pump-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
     button.action{border:0;border-radius:12px;padding:13px 10px;color:#102019;font-weight:750;font-size:15px}
@@ -41,6 +43,14 @@
     <section class="card">
       <div class="label">Temperatura atual</div>
       <div id="current" class="temp">— °C</div>
+    </section>
+
+    <section class="card">
+      <div class="label">Humidade · apenas leitura</div>
+      <div class="humidity-grid">
+        <div class="humidity-item"><div class="label">Ar</div><div id="airHumidity" class="humidity-value">— %</div></div>
+        <div class="humidity-item"><div class="label">Solo</div><div id="soilHumidity" class="humidity-value">— %</div></div>
+      </div>
     </section>
 
     <section class="card">
@@ -83,6 +93,8 @@
     const waterDot = document.getElementById('waterDot');
     const waterText = document.getElementById('waterText');
     const waterHint = document.getElementById('waterHint');
+    const airHumidity = document.getElementById('airHumidity');
+    const soilHumidity = document.getElementById('soilHumidity');
     const pumpState = document.getElementById('pumpState');
     const pumpMessage = document.getElementById('pumpMessage');
     const pumpOnButton = document.getElementById('pumpOn');
@@ -150,6 +162,8 @@
           if (key && value !== undefined) values[key.trim()] = value.trim();
         }
         if (values.T !== undefined) document.getElementById('current').textContent = `${values.T} °C`;
+        if (values.H !== undefined) airHumidity.textContent = `${values.H} %`;
+        if (values.S !== undefined) soilHumidity.textContent = `${values.S} %`;
         if (values.AT !== undefined && !edited) target.value = values.AT;
         if (values.W !== undefined) waterPresent = Number(values.W) === 1;
         if (values.PUMP !== undefined) pumpOn = Number(values.PUMP) === 1;
