@@ -63,13 +63,12 @@
     <section class="card">
       <div class="label">Motor da bomba</div>
       <div id="pumpState" class="big-state" style="margin-top:12px">A aguardar ligação</div>
-      <div id="pumpMode" class="mode">Modo: —</div>
+      <div class="mode">Só responde aos comandos da dashboard</div>
       <div class="pump-actions">
         <button id="pumpOn" class="action on" disabled>Ligar motor</button>
         <button id="pumpOff" class="action off" disabled>Desligar motor</button>
       </div>
-      <button id="pumpAuto" class="action auto" disabled>Voltar ao automático</button>
-      <p id="pumpMessage" class="hint">A bomba também é bloqueada quando não há água. Ligada, trabalha a 50% PWM.</p>
+      <p id="pumpMessage" class="hint">A bomba só liga após comando e é bloqueada quando não há água. Ligada, trabalha a 50% PWM.</p>
     </section>
   </main>
   <script>
@@ -85,11 +84,9 @@
     const waterText = document.getElementById('waterText');
     const waterHint = document.getElementById('waterHint');
     const pumpState = document.getElementById('pumpState');
-    const pumpMode = document.getElementById('pumpMode');
     const pumpMessage = document.getElementById('pumpMessage');
     const pumpOnButton = document.getElementById('pumpOn');
     const pumpOffButton = document.getElementById('pumpOff');
-    const pumpAutoButton = document.getElementById('pumpAuto');
     let device;
     let characteristic;
     let buffer = '';
@@ -97,7 +94,6 @@
     let connected = false;
     let waterPresent = null;
     let pumpOn = null;
-    let pumpManual = null;
 
     function renderWaterPump() {
       waterDot.className = 'state-icon';
@@ -105,7 +101,6 @@
         waterText.textContent = 'Sem ligação';
         waterHint.textContent = 'Liga à estufa para ver o estado da água.';
         pumpState.textContent = 'Sem ligação';
-        pumpMode.textContent = 'Modo: —';
         pumpMessage.textContent = 'Liga à estufa para controlar a bomba.';
       } else {
         if (waterPresent === null) {
@@ -122,15 +117,12 @@
         }
 
         pumpState.textContent = pumpOn === null ? 'A aguardar dados…' : (pumpOn ? 'Ligado · 50%' : 'Desligado');
-        pumpMode.textContent = `Modo: ${pumpManual === null ? '—' : (pumpManual ? 'Manual' : 'Automático')}`;
         if (waterPresent === false) pumpMessage.textContent = 'Bomba bloqueada: depósito sem água.';
-        else if (pumpManual) pumpMessage.textContent = 'Controlo manual ativo · 50% PWM.';
-        else pumpMessage.textContent = 'Segue a humidade do solo · 50% PWM quando ligada.';
+        else pumpMessage.textContent = 'Só liga por comando da dashboard · 50% PWM quando ligada.';
       }
 
       pumpOnButton.disabled = !connected || waterPresent !== true;
       pumpOffButton.disabled = !connected;
-      pumpAutoButton.disabled = !connected;
     }
 
     function showConnected(isConnected) {
@@ -143,7 +135,6 @@
       if (!isConnected) {
         waterPresent = null;
         pumpOn = null;
-        pumpManual = null;
       }
       renderWaterPump();
     }
@@ -162,7 +153,6 @@
         if (values.AT !== undefined && !edited) target.value = values.AT;
         if (values.W !== undefined) waterPresent = Number(values.W) === 1;
         if (values.PUMP !== undefined) pumpOn = Number(values.PUMP) === 1;
-        if (values.PM !== undefined) pumpManual = Number(values.PM) === 1;
         renderWaterPump();
       }
     }
@@ -216,7 +206,7 @@
         const data = new TextEncoder().encode(`P=${mode}\r\n`);
         if (characteristic.writeValueWithResponse) await characteristic.writeValueWithResponse(data);
         else await characteristic.writeValue(data);
-        pumpMessage.textContent = mode === 'A' ? 'A regressar ao modo automático…' : 'Comando enviado…';
+        pumpMessage.textContent = mode === '1' ? 'Comando para ligar enviado…' : 'Comando para desligar enviado…';
       } catch (error) {
         pumpMessage.textContent = `Erro ao controlar a bomba: ${error.message}`;
       }
@@ -226,7 +216,6 @@
     sendButton.addEventListener('click', sendTarget);
     pumpOnButton.addEventListener('click', () => sendPump('1'));
     pumpOffButton.addEventListener('click', () => sendPump('0'));
-    pumpAutoButton.addEventListener('click', () => sendPump('A'));
     target.addEventListener('input', () => { edited = true; });
     document.getElementById('minus').addEventListener('click', () => { target.value = Math.max(15, Number(target.value) - 1); edited = true; });
     document.getElementById('plus').addEventListener('click', () => { target.value = Math.min(40, Number(target.value) + 1); edited = true; });

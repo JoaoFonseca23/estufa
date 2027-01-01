@@ -45,17 +45,15 @@ static uint8_t agua_presente = 0; // 0=sem água, 1=água detetada
 
 // Alvos (Setpoints) ajustáveis via Botões ou Bluetooth
 static uint8_t alvo_temp = 20;     // °C (15..40)
-static uint8_t alvo_solo = 40;     // % mínimo (10..90)
 static uint8_t alvo_hum_max = 80;  // % máximo (40..95)
 
 // Estado dos atuadores
 static uint8_t fan_pct = 0;
 static volatile uint8_t pump_on = 0;
-static uint8_t pump_manual = 0; // 0=controlo automático, 1=controlo manual BLE
 static uint8_t ptc_on = 0;
 static const char *warn_str = "OK";
 
-// Menu local dos botões (0=Normal, 1=Temp, 2=Solo, 3=HumMax)
+// Menu local dos botões (0=Normal, 1=Temp, 2=HumMax)
 static uint8_t edit_mode = 0;
 
 /* ==================== TIMER0 (1 ms) E LED 1 Hz ==================== */
@@ -349,13 +347,10 @@ static void atualizar_controlo(void) {
         warn_str = "AR_SECO";
     }
 
-    // 3. Controlo de Rega com Proteção de Depósito Vazio
+    // 3. A bomba só pode ser comandada pela dashboard; sem água, desliga sempre.
     if (!agua_presente) {
         pump_on = 0;
         warn_str = "SEM_AGUA";
-    } else if (!pump_manual) {
-        if (solo_pct < alvo_solo)           pump_on = 1;
-        else if (solo_pct >= alvo_solo + 5) pump_on = 0; // Histerese de 5%
     }
 
     if (!dht_ok && strcmp(warn_str, "OK") == 0) {
@@ -367,7 +362,7 @@ static void atualizar_controlo(void) {
     if (!pump_on) PORTD &= 0b11101111;
 }
 
-/* ==================== COMANDOS BLUETOOTH (T=, S=, H=, P=) ==================== */
+/* ==================== COMANDOS BLUETOOTH (T=, H=, P=) ==================== */
 static void processar_bluetooth(void) {
     if (!rx_ready) return;
 
@@ -382,13 +377,9 @@ static void processar_bluetooth(void) {
         int val = atoi(&cmd[2]);
         char key = cmd[0];
         if ((key == 'T' || key == 't') && val >= 15 && val <= 40)      alvo_temp = (uint8_t)val;
-        else if ((key == 'S' || key == 's') && val >= 10 && val <= 90) alvo_solo = (uint8_t)val;
         else if ((key == 'H' || key == 'h') && val >= 40 && val <= 95) alvo_hum_max = (uint8_t)val;
         else if (key == 'P' || key == 'p') {
-            if (cmd[2] == 'A' || cmd[2] == 'a') {
-                pump_manual = 0; // Retoma a rega automática por humidade do solo
-            } else if (val == 0 || val == 1) {
-                pump_manual = 1;
+            if (val == 0 || val == 1) {
                 pump_on = (val == 1 && agua_presente); // Nunca liga sem água
             }
         }
@@ -399,10 +390,10 @@ static void processar_bluetooth(void) {
 static void enviar_telemetria(void) {
     char msg[96];
     snprintf(msg, sizeof(msg),
-        "T:%u,H:%u,S:%u,W:%u,AT:%u,AS:%u,AH:%u,FAN:%u,PUMP:%u,PM:%u,PTC:%u,WARN:%s\n",
+        "T:%u,H:%u,S:%u,W:%u,AT:%u,AH:%u,FAN:%u,PUMP:%u,PTC:%u,WARN:%s\n",
         temp_c, hum_ar, solo_pct, agua_presente,
-        alvo_temp, alvo_solo, alvo_hum_max,
-        fan_pct, pump_on, pump_manual, ptc_on, warn_str);
+        alvo_temp, alvo_hum_max,
+        fan_pct, pump_on, ptc_on, warn_str);
     uart_puts(msg);
 }
 
@@ -412,17 +403,15 @@ static void ler_botoes(void) {
     if ((millis() - last_btn) < 220) return;
 
     if (!(PIND & BTN_MENU_MASK)) {
-        edit_mode = (edit_mode + 1) % 4;
+        edit_mode = (edit_mode + 1) % 3;
         last_btn = millis();
     } else if (!(PIND & BTN_UP_MASK)) {
         if (edit_mode == 1 && alvo_temp < 40)          alvo_temp++;
-        else if (edit_mode == 2 && alvo_solo <= 85)    alvo_solo += 5;
-        else if (edit_mode == 3 && alvo_hum_max <= 90) alvo_hum_max += 5;
+        else if (edit_mode == 2 && alvo_hum_max <= 90) alvo_hum_max += 5;
         last_btn = millis();
     } else if (!(PIND & BTN_DOWN_MASK)) {
         if (edit_mode == 1 && alvo_temp > 15)          alvo_temp--;
-        else if (edit_mode == 2 && alvo_solo >= 15)    alvo_solo -= 5;
-        else if (edit_mode == 3 && alvo_hum_max >= 45) alvo_hum_max -= 5;
+        else if (edit_mode == 2 && alvo_hum_max >= 45) alvo_hum_max -= 5;
         last_btn = millis();
     }
 }
@@ -436,15 +425,13 @@ static void atualizar_lcd(void) {
     if (edit_mode == 1) {
         snprintf(l2, sizeof(l2), ">Alvo Temp: %2uC ", alvo_temp);
     } else if (edit_mode == 2) {
-        snprintf(l2, sizeof(l2), ">Solo Min:  %2u%% ", alvo_solo);
-    } else if (edit_mode == 3) {
         snprintf(l2, sizeof(l2), ">Ar Max:    %2u%% ", alvo_hum_max);
     } else if (!agua_presente) {
         snprintf(l2, sizeof(l2), "!! SEM AGUA !!  ");
     } else if (strcmp(warn_str, "AR_SECO") == 0) {
         snprintf(l2, sizeof(l2), "AVISO: AR SECO  ");
     } else {
-        snprintf(l2, sizeof(l2), "A:%2uC S:%2u%% W:OK", alvo_temp, alvo_solo);
+        snprintf(l2, sizeof(l2), "A:%2uC H:%2u%% W:OK", alvo_temp, alvo_hum_max);
     }
 
     lcd_set_cursor(0, 0); lcd_print(l1);
