@@ -69,7 +69,7 @@
         <button id="pumpOff" class="action off" disabled>Desligar motor</button>
       </div>
       <button id="pumpAuto" class="action auto" disabled>Voltar ao automático</button>
-      <p id="pumpMessage" class="hint">A bomba também é bloqueada quando não há água.</p>
+      <p id="pumpMessage" class="hint">A bomba também é bloqueada quando não há água. Ligada, trabalha a 50% PWM.</p>
     </section>
   </main>
   <script>
@@ -121,11 +121,11 @@
           waterHint.textContent = 'A bomba fica bloqueada por segurança.';
         }
 
-        pumpState.textContent = pumpOn === null ? 'A aguardar dados…' : (pumpOn ? 'Ligado' : 'Desligado');
+        pumpState.textContent = pumpOn === null ? 'A aguardar dados…' : (pumpOn ? 'Ligado · 50%' : 'Desligado');
         pumpMode.textContent = `Modo: ${pumpManual === null ? '—' : (pumpManual ? 'Manual' : 'Automático')}`;
         if (waterPresent === false) pumpMessage.textContent = 'Bomba bloqueada: depósito sem água.';
-        else if (pumpManual) pumpMessage.textContent = 'Controlo manual ativo.';
-        else pumpMessage.textContent = 'A bomba segue a humidade do solo.';
+        else if (pumpManual) pumpMessage.textContent = 'Controlo manual ativo · 50% PWM.';
+        else pumpMessage.textContent = 'Segue a humidade do solo · 50% PWM quando ligada.';
       }
 
       pumpOnButton.disabled = !connected || waterPresent !== true;

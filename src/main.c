@@ -50,7 +50,7 @@ static uint8_t alvo_hum_max = 80;  // % máximo (40..95)
 
 // Estado dos atuadores
 static uint8_t fan_pct = 0;
-static uint8_t pump_on = 0;
+static volatile uint8_t pump_on = 0;
 static uint8_t pump_manual = 0; // 0=controlo automático, 1=controlo manual BLE
 static uint8_t ptc_on = 0;
 static const char *warn_str = "OK";
@@ -64,6 +64,10 @@ ISR(TIMER0_COMPA_vect) {
     if ((ms_ticks % 500) == 0) {
         PORTD ^= LED_1HZ_MASK;
     }
+
+    // PWM de software a 50% na PD4: 1 ms ligada, 1 ms desligada (500 Hz)
+    if (pump_on && (ms_ticks & 1)) PORTD |= PUMP_MASK;
+    else                           PORTD &= 0b11101111;
 }
 
 static void timer0_init(void) {
@@ -359,8 +363,8 @@ static void atualizar_controlo(void) {
     }
 
     // Aplicar saídas físicas aos MOSFETs
-    if (ptc_on)  PORTB |= PTC_MASK; else PORTB &= 0b11111110;
-    if (pump_on) PORTD |= PUMP_MASK; else PORTD &= 0b11101111;
+    if (ptc_on) PORTB |= PTC_MASK; else PORTB &= 0b11111110;
+    if (!pump_on) PORTD &= 0b11101111;
 }
 
 /* ==================== COMANDOS BLUETOOTH (T=, S=, H=, P=) ==================== */
