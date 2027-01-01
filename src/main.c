@@ -407,17 +407,17 @@ static void ler_botoes(void) {
 /* ==================== ATUALIZAÇÃO DO LCD 16x2 ==================== */
 static void atualizar_lcd(void) {
     char l1[17], l2[17];
-    // Formato exato de 16 caracteres (suporta 0..100% no solo sem cortar dígitos)
-    snprintf(l1, sizeof(l1), "T:%2uC H:%2u%% S%3u", temp_c, hum_ar, solo_pct);
+    // Primeira linha: temperatura e humidade do ar (HA)
+    snprintf(l1, sizeof(l1), "T:%2uC HA:%2u%%", temp_c, hum_ar);
 
     if (edit_mode == 1) {
         snprintf(l2, sizeof(l2), ">Alvo Temp: %2uC ", alvo_temp);
     } else if (!agua_presente) {
-        snprintf(l2, sizeof(l2), "!! SEM AGUA !!  ");
+        snprintf(l2, sizeof(l2), "HL:%3u%% SEM AGUA", solo_pct);
     } else if (!dht_ok) {
         snprintf(l2, sizeof(l2), "ERRO SENSOR DHT ");
     } else {
-        snprintf(l2, sizeof(l2), "Alvo:%2uC Agua:OK", alvo_temp);
+        snprintf(l2, sizeof(l2), "HL:%3u%% AGUA:OK", solo_pct);
     }
 
     lcd_set_cursor(0, 0); lcd_print(l1);
