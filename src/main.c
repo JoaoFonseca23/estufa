@@ -9,7 +9,7 @@
 #define LCD_ADDR      0x27   // Se o LCD continuar só com quadrados, testar 0x3F
 #define SOIL_DRY      980    // Valor ADC do YL-38 com a sonda seca no ar
 #define SOIL_WET      320    // Valor ADC do YL-38 mergulhada em água
-#define WATER_THRESH  300    // Limiar ADC dos KS0048 (acima = tem água)
+#define WATER_THRESH  300    // Ajustar com o sensor único (ADC1)
 
 /* ==================== MAPEAMENTO DE PINOS (Estufa.pdf) ==================== */
 // Port D
@@ -23,6 +23,9 @@
 // Port B
 #define PTC_MASK      0b00000001 // PB0, pino 14 (MOSFET Aquecedores PTC)
 #define FAN_PWM_MASK  0b00000010 // PB1, pino 15 (MOSFET Ventoinhas - OC1A Timer1 PWM)
+
+// Port C
+#define WATER_LED_MASK 0b00000100 // PC2, pino 25 (LED de água)
 
 /* ==================== VARIÁVEIS GLOBAIS ==================== */
 static volatile uint32_t ms_ticks = 0;
@@ -38,7 +41,7 @@ static uint8_t temp_c = 22;
 static uint8_t hum_ar = 55;
 static uint8_t dht_ok = 0;
 static uint8_t solo_pct = 50;
-static uint8_t agua_nivel = 0; // 0=VAZIO, 1=BAIXO, 2=MEDIO, 3=ALTO
+static uint8_t agua_presente = 0; // 0=sem água, 1=água detetada
 
 // Alvos (Setpoints) ajustáveis via Botões ou Bluetooth
 static uint8_t alvo_temp = 20;     // °C (15..40)
@@ -309,15 +312,11 @@ static void ler_sensores(void) {
     else if (raw <= SOIL_WET) solo_pct = 100;
     else solo_pct = (uint8_t)(((int32_t)(SOIL_DRY - raw) * 100) / (SOIL_DRY - SOIL_WET));
 
-    // Nível de água (PC1=Baixo, PC2=Médio, PC3=Alto)
-    uint8_t b = (adc_read(1) > WATER_THRESH);
-    uint8_t m = (adc_read(2) > WATER_THRESH);
-    uint8_t a = (adc_read(3) > WATER_THRESH);
-
-    if (a && m && b) agua_nivel = 3;
-    else if (m && b) agua_nivel = 2;
-    else if (b)      agua_nivel = 1;
-    else             agua_nivel = 0;
+    // Sensor único de água (PC1 / ADC1)
+    uint16_t agua_adc = adc_read(1);
+    agua_presente = (agua_adc > WATER_THRESH);
+    if (agua_presente) PORTC |= WATER_LED_MASK;
+    else               PORTC &= 0b11111011;
 }
 
 /* ==================== LÓGICA DE CONTROLO ==================== */
@@ -346,7 +345,7 @@ static void atualizar_controlo(void) {
     }
 
     // 3. Controlo de Rega com Proteção de Depósito Vazio
-    if (agua_nivel == 0) {
+    if (!agua_presente) {
         pump_on = 0;
         warn_str = "SEM_AGUA";
     } else {
@@ -388,7 +387,7 @@ static void enviar_telemetria(void) {
     char msg[96];
     snprintf(msg, sizeof(msg),
         "T:%u,H:%u,S:%u,W:%u,AT:%u,AS:%u,AH:%u,FAN:%u,PUMP:%u,PTC:%u,WARN:%s\n",
-        temp_c, hum_ar, solo_pct, agua_nivel,
+        temp_c, hum_ar, solo_pct, agua_presente,
         alvo_temp, alvo_solo, alvo_hum_max,
         fan_pct, pump_on, ptc_on, warn_str);
     uart_puts(msg);
@@ -418,8 +417,6 @@ static void ler_botoes(void) {
 /* ==================== ATUALIZAÇÃO DO LCD 16x2 ==================== */
 static void atualizar_lcd(void) {
     char l1[17], l2[17];
-    const char *w_txt[] = {"VZ", "BX", "MD", "AT"};
-
     // Formato exato de 16 caracteres (suporta 0..100% no solo sem cortar dígitos)
     snprintf(l1, sizeof(l1), "T:%2uC H:%2u%% S%3u", temp_c, hum_ar, solo_pct);
 
@@ -429,12 +426,12 @@ static void atualizar_lcd(void) {
         snprintf(l2, sizeof(l2), ">Solo Min:  %2u%% ", alvo_solo);
     } else if (edit_mode == 3) {
         snprintf(l2, sizeof(l2), ">Ar Max:    %2u%% ", alvo_hum_max);
-    } else if (agua_nivel == 0) {
+    } else if (!agua_presente) {
         snprintf(l2, sizeof(l2), "!! SEM AGUA !!  ");
     } else if (strcmp(warn_str, "AR_SECO") == 0) {
         snprintf(l2, sizeof(l2), "AVISO: AR SECO  ");
     } else {
-        snprintf(l2, sizeof(l2), "A:%2uC S:%2u%% W:%s", alvo_temp, alvo_solo, w_txt[agua_nivel]);
+        snprintf(l2, sizeof(l2), "A:%2uC S:%2u%% W:OK", alvo_temp, alvo_solo);
     }
 
     lcd_set_cursor(0, 0); lcd_print(l1);
@@ -446,6 +443,8 @@ int main(void) {
     // Saídas: LED 1 Hz (PD3), Bomba (PD4) e Aquecedores PTC (PB0)
     DDRD |= LED_1HZ_MASK | PUMP_MASK;
     DDRB |= PTC_MASK;
+    DDRC |= WATER_LED_MASK;
+    PORTC &= 0b11111011; // LED de água começa apagado
 
     // Entradas: Botões com pull-up interno ativado (PD5, PD6, PD7)
     DDRD &= 0b00011111; // PD5, PD6 e PD7 como entradas

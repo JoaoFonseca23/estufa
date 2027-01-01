@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">
+  <rect width="1200" height="760" fill="#f7f9fc"/>
+  <text x="48" y="58" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#172b4d">Sensor único de água e LED indicador</text>
+  <text x="48" y="88" font-family="Arial, sans-serif" font-size="16" fill="#52647a">Ligações para ATmega328P · sensor analógico · lógica a 5 V</text>
+
+  <!-- Sensor -->
+  <rect x="48" y="140" width="330" height="310" rx="16" fill="#ffffff" stroke="#34495e" stroke-width="2"/>
+  <text x="75" y="180" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#172b4d">J6 · Sensor de água</text>
+  <rect x="90" y="210" width="245" height="170" rx="10" fill="#edf3f7" stroke="#718096" stroke-width="2"/>
+  <text x="212" y="247" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#172b4d">KS0048 / analógico</text>
+  <text x="212" y="277" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" fill="#52647a">Colocar a placa na vertical</text>
+  <line x1="160" y1="300" x2="160" y2="355" stroke="#c1852b" stroke-width="5"/>
+  <line x1="185" y1="300" x2="185" y2="355" stroke="#c1852b" stroke-width="5"/>
+  <line x1="210" y1="300" x2="210" y2="355" stroke="#c1852b" stroke-width="5"/>
+  <line x1="235" y1="300" x2="235" y2="355" stroke="#c1852b" stroke-width="5"/>
+  <line x1="260" y1="300" x2="260" y2="355" stroke="#c1852b" stroke-width="5"/>
+  <text x="75" y="410" font-family="Arial, sans-serif" font-size="14" fill="#52647a">Pino 1: S/AO · Pino 2: VCC · Pino 3: GND</text>
+
+  <!-- Sensor wires -->
+  <path d="M378 235 H455 V246 H510" fill="none" stroke="#17834b" stroke-width="4"/>
+  <path d="M378 295 H470 V312 H510" fill="none" stroke="#c83d3d" stroke-width="4"/>
+  <path d="M378 355 H455 V378 H510" fill="none" stroke="#303943" stroke-width="4"/>
+  <circle cx="378" cy="235" r="5" fill="#17834b"/>
+  <circle cx="378" cy="295" r="5" fill="#c83d3d"/>
+  <circle cx="378" cy="355" r="5" fill="#303943"/>
+  <text x="390" y="225" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#17834b">S/AO</text>
+  <text x="390" y="286" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#c83d3d">+5V</text>
+  <text x="390" y="347" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#303943">GND</text>
+
+  <!-- MCU -->
+  <rect x="510" y="140" width="340" height="390" rx="16" fill="#fffdf5" stroke="#34495e" stroke-width="2"/>
+  <text x="680" y="180" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#172b4d">U1 · ATmega328P</text>
+  <text x="535" y="252" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#172b4d">PC1 / ADC1 · pino 24</text>
+  <text x="535" y="318" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#172b4d">5V_LOGIC</text>
+  <text x="535" y="384" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#172b4d">GND</text>
+  <text x="535" y="465" font-family="Arial, sans-serif" font-size="15" fill="#52647a">PC2 / pino 25: saída para o LED</text>
+  <text x="535" y="493" font-family="Arial, sans-serif" font-size="15" fill="#52647a">PC3 / pino 26: fica livre</text>
+  <circle cx="510" cy="246" r="5" fill="#17834b"/>
+  <circle cx="510" cy="312" r="5" fill="#c83d3d"/>
+  <circle cx="510" cy="378" r="5" fill="#303943"/>
+
+  <!-- LED branch -->
+  <path d="M850 250 H900" fill="none" stroke="#17834b" stroke-width="4"/>
+  <text x="858" y="235" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#17834b">PC2</text>
+  <rect x="900" y="231" width="100" height="38" rx="5" fill="#ffffff" stroke="#34495e" stroke-width="2"/>
+  <text x="950" y="256" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#172b4d">R1 · 330 Ω</text>
+  <path d="M1000 250 H1030" fill="none" stroke="#17834b" stroke-width="4"/>
+  <rect x="1030" y="215" width="120" height="70" rx="10" fill="#fff" stroke="#34495e" stroke-width="2"/>
+  <circle cx="1060" cy="250" r="12" fill="#ef5350" stroke="#a52828" stroke-width="2"/>
+  <text x="1082" y="246" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#172b4d">D1 · LED</text>
+  <text x="1082" y="267" font-family="Arial, sans-serif" font-size="13" fill="#52647a">ânodo à esquerda</text>
+  <path d="M1150 250 H1170 V320" fill="none" stroke="#303943" stroke-width="4"/>
+  <line x1="1140" y1="305" x2="1200" y2="305" stroke="#303943" stroke-width="4"/>
+  <line x1="1148" y1="314" x2="1192" y2="314" stroke="#303943" stroke-width="3"/>
+  <line x1="1156" y1="323" x2="1184" y2="323" stroke="#303943" stroke-width="2"/>
+  <text x="1147" y="350" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#303943">GND</text>
+
+  <!-- notes -->
+  <rect x="48" y="570" width="1104" height="140" rx="14" fill="#eaf2f8" stroke="#a8bacb" stroke-width="1.5"/>
+  <text x="76" y="608" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#172b4d">Montagem física</text>
+  <text x="76" y="640" font-family="Arial, sans-serif" font-size="15" fill="#243b53">• Sensor S/AO → PC1/ADC1 · VCC → 5V_LOGIC · GND → massa comum.</text>
+  <text x="76" y="668" font-family="Arial, sans-serif" font-size="15" fill="#243b53">• PC2 → resistência 330 Ω → ânodo do LED; cátodo do LED → GND.</text>
+  <text x="76" y="694" font-family="Arial, sans-serif" font-size="15" fill="#243b53">• Ajustar WATER_THRESH com leituras do sensor seco e no nível mínimo seguro para a bomba.</text>
+</svg>
