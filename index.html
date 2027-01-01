@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102019">
-  <title>Estufa · Controlo da Temperatura</title>
+  <title>Estufa · Controlo da Estufa</title>
   <style>
     *{box-sizing:border-box}body{margin:0;background:#102019;color:#f1f5f2;font:16px system-ui,Segoe UI,sans-serif}
     main{max-width:620px;margin:0 auto;padding:24px 18px 48px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:42px}
@@ -18,6 +18,14 @@
     button.main{width:100%;border:0;border-radius:12px;padding:14px;background:#a7e6bd;color:#102019;font-weight:750;font-size:15px}
     button:disabled,input:disabled{opacity:.45}#message{display:block;color:#a4b2a9;margin-top:14px;min-height:20px;font-size:13px}
     .connect{border:1px solid #4a6656;border-radius:11px;padding:10px 14px;background:#1a2922;color:#edf5ef;font-weight:650}
+    .state-line{display:flex;align-items:center;gap:12px;margin-top:12px}.state-icon{width:14px;height:14px;border-radius:50%;background:#738078;flex:none}
+    .state-icon.ok{background:#a7e6bd;box-shadow:0 0 14px #a7e6bd88}.state-icon.bad{background:#f27878;box-shadow:0 0 14px #f2787888}
+    .big-state{font-size:25px;font-weight:700}.mode{font-size:14px;color:#a4b2a9;margin-top:6px}
+    .pump-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+    button.action{border:0;border-radius:12px;padding:13px 10px;color:#102019;font-weight:750;font-size:15px}
+    button.action.on{background:#a7e6bd}button.action.off{background:#f1a4a4}
+    button.action.auto{width:100%;margin-top:10px;border:1px solid #4a6656;border-radius:12px;padding:12px;background:#23382c;color:#edf5ef;font-weight:700}
+    .hint{color:#a4b2a9;font-size:13px;margin:12px 0 0;min-height:18px}
     @media(max-width:420px){main{padding:18px 14px 36px}.top{margin-bottom:34px}h1{font-size:30px}.card{padding:20px}}
   </style>
 </head>
@@ -27,7 +35,7 @@
       <div class="brand">Estufa</div>
       <div><span id="status" class="state"><i class="dot"></i><span id="statusText">Desligada</span></span></div>
     </header>
-    <h1>Controlo da Temperatura</h1>
+    <h1>Controlo da Estufa</h1>
     <button id="connect" class="connect">Ligar por BLE</button>
 
     <section class="card">
@@ -45,6 +53,24 @@
       <button id="send" class="main" disabled>Enviar alvo</button>
       <small id="message">Liga à estufa para começar.</small>
     </section>
+
+    <section class="card">
+      <div class="label">Água no depósito</div>
+      <div class="state-line"><i id="waterDot" class="state-icon"></i><span id="waterText" class="big-state">A aguardar ligação</span></div>
+      <p id="waterHint" class="hint">O estado aparece quando a estufa enviar dados.</p>
+    </section>
+
+    <section class="card">
+      <div class="label">Motor da bomba</div>
+      <div id="pumpState" class="big-state" style="margin-top:12px">A aguardar ligação</div>
+      <div id="pumpMode" class="mode">Modo: —</div>
+      <div class="pump-actions">
+        <button id="pumpOn" class="action on" disabled>Ligar motor</button>
+        <button id="pumpOff" class="action off" disabled>Desligar motor</button>
+      </div>
+      <button id="pumpAuto" class="action auto" disabled>Voltar ao automático</button>
+      <p id="pumpMessage" class="hint">A bomba também é bloqueada quando não há água.</p>
+    </section>
   </main>
   <script>
     const SERVICE = 0xFFE0;
@@ -55,17 +81,71 @@
     const target = document.getElementById('target');
     const sendButton = document.getElementById('send');
     const message = document.getElementById('message');
+    const waterDot = document.getElementById('waterDot');
+    const waterText = document.getElementById('waterText');
+    const waterHint = document.getElementById('waterHint');
+    const pumpState = document.getElementById('pumpState');
+    const pumpMode = document.getElementById('pumpMode');
+    const pumpMessage = document.getElementById('pumpMessage');
+    const pumpOnButton = document.getElementById('pumpOn');
+    const pumpOffButton = document.getElementById('pumpOff');
+    const pumpAutoButton = document.getElementById('pumpAuto');
     let device;
     let characteristic;
     let buffer = '';
     let edited = false;
+    let connected = false;
+    let waterPresent = null;
+    let pumpOn = null;
+    let pumpManual = null;
 
-    function showConnected(connected) {
-      status.classList.toggle('on', connected);
-      statusText.textContent = connected ? 'Ligada' : 'Desligada';
-      target.disabled = !connected;
-      sendButton.disabled = !connected;
-      connectButton.textContent = connected ? 'Desligar' : 'Ligar por BLE';
+    function renderWaterPump() {
+      waterDot.className = 'state-icon';
+      if (!connected) {
+        waterText.textContent = 'Sem ligação';
+        waterHint.textContent = 'Liga à estufa para ver o estado da água.';
+        pumpState.textContent = 'Sem ligação';
+        pumpMode.textContent = 'Modo: —';
+        pumpMessage.textContent = 'Liga à estufa para controlar a bomba.';
+      } else {
+        if (waterPresent === null) {
+          waterText.textContent = 'A aguardar dados…';
+          waterHint.textContent = 'A receber o sensor de água.';
+        } else if (waterPresent) {
+          waterDot.classList.add('ok');
+          waterText.textContent = 'Há água';
+          waterHint.textContent = 'O sensor deteta água no depósito.';
+        } else {
+          waterDot.classList.add('bad');
+          waterText.textContent = 'Sem água';
+          waterHint.textContent = 'A bomba fica bloqueada por segurança.';
+        }
+
+        pumpState.textContent = pumpOn === null ? 'A aguardar dados…' : (pumpOn ? 'Ligado' : 'Desligado');
+        pumpMode.textContent = `Modo: ${pumpManual === null ? '—' : (pumpManual ? 'Manual' : 'Automático')}`;
+        if (waterPresent === false) pumpMessage.textContent = 'Bomba bloqueada: depósito sem água.';
+        else if (pumpManual) pumpMessage.textContent = 'Controlo manual ativo.';
+        else pumpMessage.textContent = 'A bomba segue a humidade do solo.';
+      }
+
+      pumpOnButton.disabled = !connected || waterPresent !== true;
+      pumpOffButton.disabled = !connected;
+      pumpAutoButton.disabled = !connected;
+    }
+
+    function showConnected(isConnected) {
+      connected = isConnected;
+      status.classList.toggle('on', isConnected);
+      statusText.textContent = isConnected ? 'Ligada' : 'Desligada';
+      target.disabled = !isConnected;
+      sendButton.disabled = !isConnected;
+      connectButton.textContent = isConnected ? 'Desligar' : 'Ligar por BLE';
+      if (!isConnected) {
+        waterPresent = null;
+        pumpOn = null;
+        pumpManual = null;
+      }
+      renderWaterPump();
     }
 
     function receive(event) {
@@ -80,6 +160,10 @@
         }
         if (values.T !== undefined) document.getElementById('current').textContent = `${values.T} °C`;
         if (values.AT !== undefined && !edited) target.value = values.AT;
+        if (values.W !== undefined) waterPresent = Number(values.W) === 1;
+        if (values.PUMP !== undefined) pumpOn = Number(values.PUMP) === 1;
+        if (values.PM !== undefined) pumpManual = Number(values.PM) === 1;
+        renderWaterPump();
       }
     }
 
@@ -89,7 +173,7 @@
           device.gatt.disconnect();
           return;
         }
-        if (!navigator.bluetooth) throw new Error('Abre esta página no Bluefy para usar BLE.');
+        if (!navigator.bluetooth) throw new Error('Usa Chrome no Android/PC ou Bluefy no iPhone/iPad.');
         message.textContent = 'Escolhe o JDY-23 na lista…';
         device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }] });
         device.addEventListener('gattserverdisconnected', () => showConnected(false));
@@ -123,11 +207,30 @@
       }
     }
 
+    async function sendPump(mode) {
+      if (mode === '1' && waterPresent !== true) {
+        pumpMessage.textContent = 'Não é possível ligar: o sensor não deteta água.';
+        return;
+      }
+      try {
+        const data = new TextEncoder().encode(`P=${mode}\r\n`);
+        if (characteristic.writeValueWithResponse) await characteristic.writeValueWithResponse(data);
+        else await characteristic.writeValue(data);
+        pumpMessage.textContent = mode === 'A' ? 'A regressar ao modo automático…' : 'Comando enviado…';
+      } catch (error) {
+        pumpMessage.textContent = `Erro ao controlar a bomba: ${error.message}`;
+      }
+    }
+
     connectButton.addEventListener('click', connect);
     sendButton.addEventListener('click', sendTarget);
+    pumpOnButton.addEventListener('click', () => sendPump('1'));
+    pumpOffButton.addEventListener('click', () => sendPump('0'));
+    pumpAutoButton.addEventListener('click', () => sendPump('A'));
     target.addEventListener('input', () => { edited = true; });
     document.getElementById('minus').addEventListener('click', () => { target.value = Math.max(15, Number(target.value) - 1); edited = true; });
     document.getElementById('plus').addEventListener('click', () => { target.value = Math.min(40, Number(target.value) + 1); edited = true; });
+    renderWaterPump();
   </script>
 </body>
 </html>

@@ -51,6 +51,7 @@ static uint8_t alvo_hum_max = 80;  // % máximo (40..95)
 // Estado dos atuadores
 static uint8_t fan_pct = 0;
 static uint8_t pump_on = 0;
+static uint8_t pump_manual = 0; // 0=controlo automático, 1=controlo manual BLE
 static uint8_t ptc_on = 0;
 static const char *warn_str = "OK";
 
@@ -348,7 +349,7 @@ static void atualizar_controlo(void) {
     if (!agua_presente) {
         pump_on = 0;
         warn_str = "SEM_AGUA";
-    } else {
+    } else if (!pump_manual) {
         if (solo_pct < alvo_solo)           pump_on = 1;
         else if (solo_pct >= alvo_solo + 5) pump_on = 0; // Histerese de 5%
     }
@@ -362,7 +363,7 @@ static void atualizar_controlo(void) {
     if (pump_on) PORTD |= PUMP_MASK; else PORTD &= 0b11101111;
 }
 
-/* ==================== COMANDOS BLUETOOTH (T=, S=, H=) ==================== */
+/* ==================== COMANDOS BLUETOOTH (T=, S=, H=, P=) ==================== */
 static void processar_bluetooth(void) {
     if (!rx_ready) return;
 
@@ -379,6 +380,14 @@ static void processar_bluetooth(void) {
         if ((key == 'T' || key == 't') && val >= 15 && val <= 40)      alvo_temp = (uint8_t)val;
         else if ((key == 'S' || key == 's') && val >= 10 && val <= 90) alvo_solo = (uint8_t)val;
         else if ((key == 'H' || key == 'h') && val >= 40 && val <= 95) alvo_hum_max = (uint8_t)val;
+        else if (key == 'P' || key == 'p') {
+            if (cmd[2] == 'A' || cmd[2] == 'a') {
+                pump_manual = 0; // Retoma a rega automática por humidade do solo
+            } else if (val == 0 || val == 1) {
+                pump_manual = 1;
+                pump_on = (val == 1 && agua_presente); // Nunca liga sem água
+            }
+        }
     }
 }
 
@@ -386,10 +395,10 @@ static void processar_bluetooth(void) {
 static void enviar_telemetria(void) {
     char msg[96];
     snprintf(msg, sizeof(msg),
-        "T:%u,H:%u,S:%u,W:%u,AT:%u,AS:%u,AH:%u,FAN:%u,PUMP:%u,PTC:%u,WARN:%s\n",
+        "T:%u,H:%u,S:%u,W:%u,AT:%u,AS:%u,AH:%u,FAN:%u,PUMP:%u,PM:%u,PTC:%u,WARN:%s\n",
         temp_c, hum_ar, solo_pct, agua_presente,
         alvo_temp, alvo_solo, alvo_hum_max,
-        fan_pct, pump_on, ptc_on, warn_str);
+        fan_pct, pump_on, pump_manual, ptc_on, warn_str);
     uart_puts(msg);
 }
 
